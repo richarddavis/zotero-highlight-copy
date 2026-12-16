@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Highlight Copy",
   "description": "Copy PDF highlights and underlines as plain text or with a Zotero citation.",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "applications": {
     "zotero": {
       "id": "highlight-copy@rldavis.local",

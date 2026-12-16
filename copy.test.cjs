@@ -3,32 +3,46 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-test('Copy with Citation neither exports private comments nor erases them', () => {
-    const originals = ['highlight', 'underline'].map((type, id) => Object.freeze({
-        id, type, text: 'Passage ' + id, pageLabel: String(id + 1), comment: 'Private note ' + id
-    }));
-    let exported;
+const source = fs.readFileSync(__dirname + '/bootstrap.js', 'utf8');
+
+function openMenu(annotations, ids, attachment = { id: 10, parentID: 1 }) {
+    let clipboard;
     const Zotero = {
-        Items: { get: () => ({ id: 10, parentID: 1 }) },
+        Items: { get: () => attachment },
+        Utilities: { Internal: { copyTextToClipboard: text => { clipboard = text; } } },
         QuickCopy: {
-            annotationsToNote: annotations => annotations,
+            annotationsToNote: passages => passages,
             getNoteFormat: () => '{}',
             unserializeSetting: JSON.parse
         },
         getMainWindow: () => ({
-            Zotero_File_Interface: { exportItemsToClipboard: ([note]) => { exported = note; } }
+            Zotero_File_Interface: { exportItemsToClipboard: ([note]) => { clipboard = note; } }
         })
     };
     const plugin = vm.createContext({ Zotero });
-    vm.runInContext(fs.readFileSync(__dirname + '/bootstrap.js', 'utf8'), plugin);
-    const reader = { type: 'pdf', itemID: 10, _internalReader: { _state: { annotations: originals } } };
+    vm.runInContext(source, plugin);
+    const reader = { type: 'pdf', itemID: attachment.id, _internalReader: { _state: { annotations } } };
+    const commands = [];
+    plugin.addCopyCommands({ reader, params: { ids }, append: (...items) => commands.push(...items) });
+
+    return label => {
+        clipboard = undefined;
+        commands.find(item => item.label === label).onCommand();
+        return clipboard;
+    };
+}
+
+test('Copy with Citation neither exports private comments nor erases them', () => {
+    const originals = ['highlight', 'underline'].map((type, id) => Object.freeze({
+        id, type, text: 'Passage ' + id, pageLabel: String(id + 1), comment: 'Private note ' + id
+    }));
+    const passage = annotation => [annotation.text, annotation.pageLabel];
     for (const ids of [[0], [1], [1, 0]]) {
-        exported = undefined;
-        plugin.addCopyCommands({ reader, params: { ids }, append: (...items) =>
-            items.find(item => item.label === 'Copy with Citation').onCommand() });
+        const copy = openMenu(originals, ids);
+        const exported = copy('Copy with Citation');
+        const selected = originals.filter(annotation => ids.includes(annotation.id));
         assert.doesNotMatch(JSON.stringify(exported), /Private note/);
-        const passage = a => [a.text, a.pageLabel];
-        assert.deepEqual(Array.from(exported, passage), originals.filter(a => ids.includes(a.id)).map(passage));
+        assert.deepEqual(Array.from(exported, passage), selected.map(passage));
     }
 });
 
@@ -37,20 +51,18 @@ test('Plain copy and standalone citations exclude notes and unrelated highlights
         { id: 'a', type: 'highlight', text: 'Not selected' },
         { id: 'b', type: 'underline', text: 'A <i>result</i> for x < 5', comment: 'Private', pageLabel: 'iv' }
     ];
-    const copies = [];
-    const Zotero = {
-        Items: { get: () => ({ id: 10, attachmentFilename: 'sample.pdf' }) },
-        Utilities: { Internal: { copyTextToClipboard: text => copies.push(text) } }
-    };
-    const plugin = vm.createContext({ Zotero });
-    vm.runInContext(fs.readFileSync(__dirname + '/bootstrap.js', 'utf8'), plugin);
-    const reader = { type: 'pdf', itemID: 10, _internalReader: { _state: { annotations } } };
-    plugin.addCopyCommands({ reader, params: { ids: ['b'] }, append: (...items) => {
-        for (const label of ['Copy Text', 'Copy with Citation']) {
-            items.find(item => item.label === label).onCommand();
-        }
-    } });
-    assert.equal(copies[0], 'A result for x < 5');
-    assert.match(copies[1], /A result for x < 5.*sample\.pdf.*iv/);
-    assert.doesNotMatch(copies[1], /Private|Not selected/);
+    const copy = openMenu(annotations, ['b'], { id: 10, attachmentFilename: 'sample.pdf' });
+    assert.equal(copy('Copy Text'), 'A result for x < 5');
+    const citation = copy('Copy with Citation');
+    assert.match(citation, /A result for x < 5.*sample\.pdf.*iv/);
+    assert.doesNotMatch(citation, /Private|Not selected/);
+});
+
+test('Removing inline formatting preserves word boundaries without splitting subscripts', () => {
+    const annotations = [
+        { id: 1, type: 'highlight', text: 'One<i> two </i>three' },
+        { id: 2, type: 'underline', text: 'A<b> <i>short</i> </b>test of H<sub>2</sub>O' }
+    ];
+    const copy = openMenu(annotations, [2, 1]);
+    assert.equal(copy('Copy Text'), 'One two three\n\nA short test of H2O');
 });
