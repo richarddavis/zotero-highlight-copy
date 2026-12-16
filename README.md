@@ -20,9 +20,17 @@ Requires Zotero 10.0.x. Tested on macOS with Zotero 10.0.10. This is an independ
 | **Copy Text** | Feedback works best when it is specific. |
 | **Copy with Citation** | “Feedback works best when it is specific.” (Sample, 2026, p. 12) |
 
-Select several highlights or underlines to copy them in document order. **Copy Text** separates passages with a blank line. The commands appear only when all selected annotations are highlights or underlines with text. A temporary text selection still uses Zotero’s normal menu.
-
 **Copy with Citation** uses Zotero’s annotation template and note Quick Copy settings. Your formatting and links may differ from the example. For a standalone PDF with no parent item, it uses the filename and page number instead. The citation is formatted text, not a live Word citation.
+
+## Copy multiple highlights or underlines
+
+1. Click the first highlight or underline on the PDF page or in the annotations sidebar. The sidebar is handy for passages on different pages.
+2. Hold **⌘ Command** on macOS or **Ctrl** on Windows and Linux while clicking each additional highlight or underline.
+3. Release the key, then right-click **one of the selected passages** and choose **Copy Text** or **Copy with Citation**.
+
+Passages are copied in document order, regardless of the order you selected them. **Copy Text** separates them with a blank line. **Copy with Citation** cites each passage separately.
+
+If the commands are missing, check that every selected annotation is a highlight or underline with text. A temporary text selection uses Zotero’s normal menu.
 
 ## Privacy and updates
 
